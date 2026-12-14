@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Builder · Living landscapes</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101718;
+      color: #e8ede7;
+      font:
+        15px system-ui,
+        sans-serif;
+      --line: #34403e;
+      --mint: #a6e5bb;
+    }
+    main {
+      width: min(1510px, 96%);
+      margin: auto;
+    }
+    header,
+    nav,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header {
+      height: 78px;
+    }
+    h1 {
+      font-size: 25px;
+      letter-spacing: -1px;
+      margin: 0;
+    }
+    header svg {
+      margin-right: 4px;
+    }
+    small,
+    .sub {
+      color: #a7b6af;
+      font-size: 13px;
+    }
+    button,
+    select,
+    textarea,
+    input {
+      font: inherit;
+      color: inherit;
+      background: #1a2526;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 13px;
+    }
+    button,
+    select {
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--mint);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .on,
+    .primary {
+      color: #102018;
+      background: var(--mint);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    nav {
+      margin-bottom: 15px;
+    }
+    nav button {
+      padding: 11px 16px;
+    }
+    nav span {
+      font-size: 18px;
+      margin-right: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 316px;
+      gap: 16px;
+      align-items: start;
+    }
+    .scene,
+    aside {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #162021;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/11;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    footer {
+      padding: 13px;
+    }
+    aside > section {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    aside > section:last-child {
+      border: 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 12px;
+      font-weight: 600;
+    }
+    label,
+    .tag {
+      font:
+        600 11px ui-monospace,
+        monospace;
+      text-transform: uppercase;
+      letter-spacing: 1.35px;
+      color: #a6b7b1;
+      display: block;
+      margin-bottom: 9px;
+    }
+    textarea,
+    input {
+      width: 100%;
+      background: #101819;
+      resize: vertical;
+      line-height: 1.45;
+      font-size: 14px;
+      padding: 10px;
+    }
+    p {
+      line-height: 1.5;
+      margin: 8px 0 0;
+      font-size: 14px;
+    }
+    #tools button {
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .right {
+      margin-left: auto;
+    }
+    #status {
+      color: var(--mint);
+      font: 13px monospace;
+    }
+    #log {
+      font: 13px/1.65 monospace;
+      color: #c3d5cb;
+      overflow-wrap: anywhere;
+    }
+    #notice {
+      color: #ffcb86;
+      white-space: pre-wrap;
+    }
+    #sense {
+      min-height: 43px;
+    }
+    #step {
+      font-family: monospace;
+    }
+    #tools {
+      gap: 6px;
+    }
+    #under {
+      margin: 12px 4px 26px;
+    }
+    #goal {
+      height: 80px;
+    }
+    #goal + div {
+      margin-top: 7px;
+    }
+    #goal + div button {
+      flex: 1;
+    }
+    @media (max-width: 990px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      header small {
+        display: none;
+      }
+      nav button {
+        padding: 6px 9px;
+      }
+      nav span {
+        display: none;
+      }
+    }
+    @media (max-width: 600px) {
+      aside {
+        display: block;
+      }
+      button,
+      select {
+        padding: 8px;
+        font-size: 13px;
+      }
+      header {
+        height: 62px;
+      }
+      #status {
+        font-size: 11px;
+      }
+      footer {
+        gap: 5px;
+        padding: 8px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <svg
+        width="35"
+        height="35"
+        viewBox="0 0 36 36"
+        fill="none"
+        stroke="#a6e5bb"
+        stroke-width="2.4"
+      >
+        <path d="M2 12 18 3l16 9-16 9zM2 18l16 9 16-9M2 24l16 9 16-9" />
+      </svg>
+      <h1>Builder</h1>
+      <small> / &nbsp; Living landscapes</small
+      ><span class="right" id="status"></span
+      ><select id="pilot" aria-label="Builder engine">
+        <option>Demo</option>
+        <option>Qwen</option>
+      </select>
+    </header>
+    <nav id="tabs"></nav>
+    <div class="grid">
+      <div>
+        <div class="scene">
+          <canvas
+            width="960"
+            height="660"
+            id="world"
+            aria-label="Living canvas. Click or drag to paint."
+          ></canvas>
+          <footer>
+            <button id="pause">Pause</button><button id="leave">Leave</button
+            ><select id="speed" aria-label="Speed">
+              <option value=".5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="3">3×</option></select
+            ><span class="right"></span><button id="blank">Clear</button
+            ><button id="reset">Reset</button><button id="png">↓ PNG</button>
+          </footer>
+        </div>
+        <p class="sub" id="under"></p>
+      </div>
+      <aside>
+        <section>
+          <div class="row">
+            <h2>Builder</h2>
+            <span id="step" class="right tag"></span>
+          </div>
+          <label for="goal">Direction</label
+          ><textarea id="goal" maxlength="300"></textarea>
+          <div class="row">
+            <button id="apply" class="primary">Set direction</button
+            ><button id="once">Step</button>
+          </div>
+          <p id="notice" role="status"></p>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Paint by hand</h2>
+            <select id="scale" class="right" aria-label="Patch size">
+              <option value=".48">Fine</option>
+              <option selected value="1">Local</option>
+              <option value="1.85">Region</option>
+            </select>
+          </div>
+          <div id="tools" class="row"></div>
+          <p class="sub">
+            Pick a brush, then click or drag on the canvas. Size also applies to
+            the builder.
+          </p>
+        </section>
+        <section>
+          <label>In sight</label>
+          <p id="sense"></p>
+          <p id="counts" class="sub"></p>
+        </section>
+        <section>
+          <label>Field journal</label>
+          <div id="log"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      W = 960,
+      H = 660,
+      canvas = $("world"),
+      ctx = canvas.getContext("2d");
+    const layer = (w = W, h = H) => {
+      let a = document.createElement("canvas");
+      a.width = w;
+      a.height = h;
+      return a.getContext("2d");
+    };
+    const TAU = Math.PI * 2,
+      sin = Math.sin,
+      cos = Math.cos,
+      dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    let seed = 43;
+    function rnd() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function circle(c, x, y, r, col) {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
+    function line(c, a, b, color, width) {
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.lineCap = "round";
+      c.stroke();
+    }
+    function poly(c, p, col) {
+      c.beginPath();
+      for (let [x, y] of p) c.lineTo(x, y);
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
+    }
+    const fabrics = [
+      [
+        "⌂",
+        "Word Town",
+        "Grow a riverside village with farms, a church and pine woods.",
+        "House Church Mill Farm Pine Road Bridge Meadow",
+        "Trees spread and crops ripen. Bridges snap to the river. Buildings connect to nearby roads.",
+      ],
+      [
+        "〰",
+        "Living Chemicals",
+        "Grow islands of spots between flowing labyrinths.",
+        "Spots Stripes Coral Feed Inhibit Dissolve",
+        "Two chemicals react and diffuse on a wrapping grid. Brush patches change local feed and removal rates.",
+      ],
+      [
+        "❖",
+        "Infinite Textile",
+        "Weave alternating diamonds and flowers in gold and indigo.",
+        "Diamond Flower Star Cross Leaf Ring",
+        "Each stitch repeats across the cloth. PNG exports one seamless square repeat at full resolution.",
+      ],
+      [
+        "✦",
+        "InnerSpace",
+        "winter forest becoming a machine",
+        "Water Forest Machine Fire Flower Memory",
+        "Enter words or a phrase. Demo uses keywords. Qwen uses block 8 concept vectors to blend six procedural brushes.",
+      ],
+      [
+        "ϟ",
+        "Electrical Garden",
+        "Connect a clock to a fork and build a pulsing loop.",
+        "Clock Wire Fork Loop Lamp Erase",
+        "Join nodes by painting in sequence. Click an existing node to close a path. Clocks fire, wires relay, forks branch and lamps absorb.",
+      ],
+    ];
+    let sample = null;
+    let mode = 0,
+      brush = 0,
+      objects,
+      head,
+      goal,
+      age,
+      actions,
+      away = false,
+      paused = false,
+      epoch = 0,
+      busy = false,
+      log = [],
+      paint,
+      draw,
+      tick,
+      report,
+      exporter,
+      concept = null;
+    const names = () => fabrics[mode][3].split(" "),
+      size = () => +$("scale").value;
+    function record(s) {
+      log.unshift(s);
+      log.length = Math.min(5, log.length);
+      $("log").textContent = log.join("\n");
+      $("log").style.whiteSpace = "pre-line";
+    }
+    function town(blank) {
+      let land = layer(),
+        roads = layer(),
+        trees = [],
+        plots = [],
+        crossings = [];
+      const river = (y) =>
+        594 + 88 * sin(y * 0.009 + 0.4) + 35 * cos(y * 0.016);
+      const wet = (x, y) => Math.abs(x - river(y)) < 39;
+      land.fillStyle = "#9fb766";
+      land.fillRect(0, 0, W, H);
+      for (let i = 0; i < 2200; i++)
+        circle(
+          land,
+          rnd() * W,
+          rnd() * H,
+          4 + rnd() * 54,
+          rnd() < 0.5 ? "#488a5015" : "#e0d97d21",
+        );
+      for (let i = 0; i < 22000; i++) {
+        land.fillStyle = rnd() < 0.5 ? "#fff5b733" : "#244c3026";
+        land.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 2);
+      }
+      for (let [w, col] of [
+        [85, "#647f4e"],
+        [77, "#dfcf91"],
+        [65, "#71bdb0"],
+        [52, "#469a9d"],
+        [31, "#398d95"],
+      ]) {
+        land.beginPath();
+        for (let y = -10; y < H + 10; y++) land.lineTo(river(y), y);
+        land.strokeStyle = col;
+        land.lineWidth = w;
+        land.stroke();
+      }
+      for (let i = 0; i < 700; i++) {
+        let y = rnd() * H;
+        land.fillStyle = "#e3f9ce40";
+        land.fillRect(river(y) + rnd() * 48 - 24, y, rnd() * 9, 1.3);
+      }
+      function pine(x, y) {
+        if (
+          wet(x, y) ||
+          x < 0 ||
+          y < 0 ||
+          x > W ||
+          y > H ||
+          trees.length >= 3600 ||
+          plots.some((p) => dist(p, { x, y }) < 24)
+        )
+          return;
+        trees.push({
+          x,
+          y,
+          h: 10 + rnd() * 20,
+          k: Math.floor(rnd() * 3),
+          born: age,
+        });
+      }
+      function forest(x, y, s) {
+        if (trees.length >= 3500) trees.splice(0, 100);
+        for (let i = 0; i < 50 * s; i++) {
+          let a = rnd() * TAU,
+            d = rnd() * 70 * s;
+          pine(x + d * cos(a), y + d * sin(a));
+        }
+      }
+      function road(a, b) {
+        for (let [w, col] of [
+          [13, "#937f55"],
+          [10, "#e1c38a"],
+          [5, "#efd59c"],
+        ])
+          line(roads, a, b, col, w);
+      }
+      function bridge(y) {
+        let x = river(y);
+        if (crossings.some((v) => Math.abs(v - y) < 26)) return;
+        crossings.push(y);
+        road({ x: x - 85, y }, { x: x + 85, y });
+        for (let i = -45; i < 45; i += 6) {
+          roads.fillStyle = "#765034";
+          roads.fillRect(x + i, y - 10, 6, 21);
+          roads.fillStyle = "#c89159";
+          roads.fillRect(x + i, y - 9, 5, 17);
+        }
+        for (let dy of [-10, 10])
+          line(
+            roads,
+            { x: x - 46, y: y + dy },
+            { x: x + 46, y: y + dy },
+            "#684834",
+            3,
+          );
+      }
+      function build(x, y, k, s, from) {
+        if (k === 6) {
+          bridge(y);
+          x = river(y);
+        } else if (k === 5) road(from, { x, y });
+        else if (k === 4) forest(x, y, s);
+        else if (k === 7) {
+          trees = trees.filter((t) => dist(t, { x, y }) > 60 * s);
+          plots = plots.filter((t) => dist(t, { x, y }) > 60 * s);
+          objects = objects.filter((t) => dist(t, { x, y }) > 60 * s);
+        } else {
+          if (wet(x, y)) x = river(y) + (x < river(y) ? -70 : 70);
+          let p = { x, y, k, s: Math.min(1.45, Math.max(0.7, s)), born: age };
+          if (plots.some((t) => dist(t, p) < 23)) return false;
+          let near = objects
+            .filter((o) => o.k !== 4 && o.k !== 7)
+            .sort((a, b) => dist(p, a) - dist(p, b))[0];
+          if (near && dist(p, near) < 310) road(near, p);
+          plots.push(p);
+          trees = trees.filter((t) => dist(t, p) > 27 * s);
+          if (s > 1.5 && k === 0)
+            for (let dx of [-38, 38]) plots.push({ ...p, x: x + dx, s: 0.8 });
+        }
+        objects.push({ x, y, k });
+        return true;
+      }
+      if (!blank) {
+        for (let i = 0; i < 23; i++)
+          forest(i % 2 ? rnd() * 215 : 735 + rnd() * 225, rnd() * H, 1.25);
+        for (let [x, y] of [
+          [322, 32],
+          [400, 66],
+          [440, 550],
+          [595, 610],
+          [675, 440],
+          [191, 461],
+        ])
+          forest(x, y, 1);
+        for (let y of [228, 454]) build(0, y, 6, 1);
+        for (let [x, y, k] of [
+          [382, 302, 1],
+          [310, 343, 0],
+          [365, 392, 0],
+          [440, 368, 0],
+          [462, 274, 0],
+          [327, 245, 0],
+          [255, 205, 3],
+          [310, 145, 3],
+          [498, 179, 2],
+          [724, 227, 0],
+          [787, 259, 0],
+          [706, 315, 3],
+          [689, 370, 0],
+          [268, 420, 0],
+          [340, 485, 3],
+          [420, 458, 0],
+          [584, 454, 2],
+          [243, 304, 0],
+        ])
+          build(x, y, k, 1.14);
+        road({ x: 382, y: 302 }, { x: river(228) - 35, y: 228 });
+        road({ x: 420, y: 458 }, { x: river(454), y: 454 });
+      }
+      function house(p) {
+        let { x, y, k, s, born } = p;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = "#38452655";
+        ctx.fillRect(-10, -6, 32, 14);
+        if (k === 3) {
+          ctx.fillStyle = "#976437";
+          ctx.fillRect(-28, -20, 56, 40);
+          for (let i = 0; i < 9; i++) {
+            ctx.fillStyle =
+              (age - born + i * 12) % 500 < 235 ? "#dca747" : "#f3d170";
+            ctx.fillRect(-26 + i * 6, -18, 4, 36);
+          }
+        } else {
+          ctx.fillStyle = k === 1 ? "#fff3cd" : "#edca93";
+          ctx.fillRect(-13, -16, 26, 19);
+          ctx.fillStyle = "#b68765";
+          ctx.fillRect(6, -16, 7, 19);
+          poly(
+            ctx,
+            [
+              [-17, -12],
+              [-7, -26],
+              [8, -26],
+              [17, -12],
+            ],
+            "#6b3f32",
+          );
+          poly(
+            ctx,
+            [
+              [-15, -14],
+              [-7, -25],
+              [6, -25],
+              [11, -14],
+            ],
+            k === 1 ? "#445762" : "#c95a38",
+          );
+          ctx.fillStyle = "#573e30";
+          ctx.fillRect(-4, -7, 6, 10);
+          ctx.fillRect(-11, -9, 4, 5);
+          ctx.fillRect(6, -9, 4, 5);
+          if (k === 1) {
+            ctx.fillStyle = "#fff5d5";
+            ctx.fillRect(-7, -41, 13, 28);
+            poly(
+              ctx,
+              [
+                [-10, -39],
+                [0, -65],
+                [9, -39],
+              ],
+              "#344850",
+            );
+            circle(ctx, 0, -33, 3, "#635540");
+            ctx.fillStyle = "#eac357";
+            ctx.fillRect(-1, -69, 2, 7);
+            ctx.fillRect(-3, -67, 6, 2);
+          }
+          if (k === 2) {
+            ctx.translate(0, -16);
+            ctx.rotate(age / 45);
+            for (let j = 0; j < 4; j++) {
+              ctx.rotate(Math.PI / 2);
+              ctx.fillStyle = "#624333";
+              ctx.fillRect(-1, 0, 2, 23);
+              ctx.fillStyle = "#fff1bc";
+              ctx.fillRect(-4, 7, 5, 15);
+            }
+            circle(ctx, 0, 0, 3, "#704f39");
+          }
+        }
+        ctx.restore();
+      }
+      paint = build;
+      tick = () => {
+        if (age % 20 === 0 && trees.length) {
+          let t = trees[Math.floor(rnd() * trees.length)];
+          pine(t.x + rnd() * 50 - 25, t.y + rnd() * 50 - 25);
+        }
+      };
+      draw = () => {
+        ctx.drawImage(land.canvas, 0, 0);
+        for (let t of trees) {
+          let { x, y, k } = t,
+            h =
+              t.h *
+              Math.min(1, 0.4 + (age - t.born) / 45 + (t.born === 0 ? 1 : 0));
+          circle(ctx, x + 3, y, h * 0.36, "#29412a46");
+          poly(
+            ctx,
+            [
+              [x - h * 0.42, y],
+              [x, y - h],
+              [x + h * 0.42, y],
+            ],
+            ["#194e40", "#256147", "#397044"][k],
+          );
+          poly(
+            ctx,
+            [
+              [x - h * 0.36, y - h * 0.28],
+              [x, y - h],
+              [x, y - h * 0.15],
+            ],
+            ["#498359", "#65974e", "#78a456"][k],
+          );
+        }
+        ctx.drawImage(roads.canvas, 0, 0);
+        plots.forEach(house);
+        let labels = [];
+        for (let p of objects.slice().reverse()) {
+          if (
+            ![1, 2, 3, 4, 6].includes(p.k) ||
+            labels.some((l) => dist(p, l) < 132) ||
+            p.y < 95 ||
+            p.x < 55 ||
+            p.x > 905 ||
+            labels.length > 8
+          )
+            continue;
+          labels.push(p);
+          let y = p.y - (p.k === 1 ? 94 : p.k === 6 ? 32 : 48);
+          let name = names()[p.k];
+          ctx.font = "bold 14px system-ui";
+          ctx.textAlign = "center";
+          let w = ctx.measureText(name).width + 18;
+          ctx.fillStyle = "#182e27d9";
+          ctx.beginPath();
+          ctx.roundRect(p.x - w / 2, y - 15, w, 23, 5);
+          ctx.fill();
+          ctx.fillStyle = "#fff6d8";
+          ctx.fillText(name, p.x, y + 1);
+        }
+      };
+      report = () =>
+        plots.length +
+        " plots · " +
+        trees.length +
+        " trees · " +
+        crossings.length +
+        " bridges";
+    }
+    function chemistry(blank) {
+      const w = 256,
+        h = 176,
+        n = w * h,
+        field = layer(w, h),
+        im = field.createImageData(w, h);
+      let [u, v, a, b, f, k] = Array.from(
+        { length: 6 },
+        () => new Float32Array(n),
+      );
+      u.fill(1);
+      f.fill(0.035);
+      k.fill(0.061);
+      paint = (x, y, j, s) => {
+        let r = Math.round(17 * s);
+        for (let i = -r; i <= r; i++)
+          for (let l = -r; l <= r; l++) {
+            let d = i * i + l * l;
+            if (d > r * r) continue;
+            let z =
+              ((Math.floor((y * h) / H) + i + h) % h) * w +
+              ((Math.floor((x * w) / W) + l + w) % w);
+            if (j < 3) {
+              f[z] = [0.035, 0.029, 0.054][j];
+              k[z] = [0.065, 0.057, 0.062][j];
+            }
+            if (j >= 4) {
+              v[z] = 0;
+              u[z] = 1;
+              if (j === 4) {
+                f[z] = 0.01;
+                k[z] = 0.08;
+              } else {
+                f[z] = 0.035;
+                k[z] = 0.061;
+              }
+            } else if (d < r * r * 0.11 || j === 3) {
+              u[z] = 0.45;
+              v[z] = 0.25 + rnd() * 0.15;
+            }
+          }
+        objects.push({ x, y, k: j });
+      };
+      tick = () => {
+        for (let iter = 0; iter < 6; iter++) {
+          for (let z = 0; z < n; z++) {
+            let l = z % w ? z - 1 : z + w - 1,
+              r = (z + 1) % w ? z + 1 : z - w + 1,
+              t = z < w ? z + n - w : z - w,
+              d = z >= n - w ? z + w - n : z + w;
+            let p = u[z],
+              q = v[z],
+              m = p * q * q;
+            a[z] =
+              p +
+              0.16 * (u[l] + u[r] + u[t] + u[d] - 4 * p) -
+              m +
+              f[z] * (1 - p);
+            b[z] =
+              q +
+              0.08 * (v[l] + v[r] + v[t] + v[d] - 4 * q) +
+              m -
+              (k[z] + f[z]) * q;
+          }
+          [u, a] = [a, u];
+          [v, b] = [b, v];
+        }
+      };
+      if (!blank) {
+        for (let i = 0; i < 60; i++) paint(rnd() * W, rnd() * H, i % 3, 0.9);
+        for (let i = 0; i < 55; i++) tick();
+      }
+      draw = () => {
+        for (let z = 0; z < n; z++) {
+          let q = v[z] * 3,
+            p = 1 - u[z],
+            i = z * 4;
+          im.data[i] = 10 + 280 * q * q;
+          im.data[i + 1] = 20 + 260 * q;
+          im.data[i + 2] = 36 + 310 * p - 120 * q * q;
+          im.data[i + 3] = 255;
+        }
+        field.putImageData(im, 0, 0);
+        ctx.drawImage(field.canvas, 0, 0, W, H);
+      };
+      sample = (x, y) => {
+        let z = Math.floor((y * h) / H) * w + Math.floor((x * w) / W);
+        return v[z] > 0.2
+          ? "dense colony"
+          : v[z] > 0.03
+            ? "growing fringe"
+            : k[z] > 0.07
+              ? "inhibited"
+              : "quiet";
+      };
+      report = () =>
+        n.toLocaleString() + " cells · " + objects.length + " patches";
+    }
+    function textile(blank) {
+      let tile = layer(256, 256),
+        c = tile;
+      c.fillStyle = "#152a49";
+      c.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 256; i += 4) {
+        c.fillStyle = "#ffffff0a";
+        c.fillRect(i, 0, 2, 256);
+        c.fillRect(0, i, 256, 1);
+      }
+      paint = (x, y, k, s) => {
+        x = (Math.round(x / 8) * 8) % 256;
+        y = (Math.round(y / 8) * 8) % 256;
+        let color = [
+          "#f5bb60",
+          "#ce5d56",
+          "#ffebbc",
+          "#6fbab4",
+          "#a6c38b",
+          "#e39268",
+        ][k];
+        for (let dx of [-256, 0, 256])
+          for (let dy of [-256, 0, 256]) {
+            c.save();
+            c.translate(x + dx, y + dy);
+            c.scale(s, s);
+            for (let i = -7; i <= 7; i++)
+              for (let j = -7; j <= 7; j++) {
+                let a = Math.abs(i),
+                  b = Math.abs(j),
+                  d = Math.hypot(i, j),
+                  m = Math.atan2(i, j);
+                if (
+                  [
+                    a + b === 6 || a + b === 3,
+                    d < 4 + 2 * cos(6 * m) && d > 1,
+                    d < 3 + 3 * cos(8 * m),
+                    a * b === 0 && d <= 5,
+                    Math.abs(i + j) < 3 && d < 6,
+                    Math.abs(d - 5) < 0.65,
+                  ][k]
+                ) {
+                  c.fillStyle = color;
+                  c.fillRect(i * 5 - 2, j * 5 - 2, 4, 4);
+                  c.fillStyle = "#ffffff46";
+                  c.fillRect(i * 5 - 2, j * 5 - 2, 4, 1);
+                }
+              }
+            c.restore();
+          }
+        objects.push({ x, y, k });
+      };
+      if (!blank)
+        for (let [x, y, j, s] of [
+          [128, 128, 1, 1.8],
+          [0, 0, 2, 1.7],
+          [64, 64, 0, 1],
+          [192, 192, 0, 1],
+          [64, 192, 4, 1],
+          [192, 64, 4, 1],
+          [128, 0, 5, 1.2],
+          [0, 128, 3, 1.2],
+        ])
+          paint(x, y, j, s);
+      draw = () => {
+        ctx.fillStyle = ctx.createPattern(tile.canvas, "repeat");
+        ctx.fillRect(0, 0, W, H);
+      };
+      exporter = () => tile.canvas;
+      report = () => objects.length + " motifs · 256 × 256 repeat";
+    }
+    function space(blank) {
+      let c = layer();
+      c.fillStyle = "#100f23";
+      c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 1400; i++)
+        circle(c, rnd() * W, rnd() * H, rnd() * 1.25, "#d7e2ff55");
+      const colors = [
+        "#5fe1ff",
+        "#80e8a7",
+        "#e7ddff",
+        "#fc7558",
+        "#ec9ad9",
+        "#b099ff",
+      ];
+      let dots = [];
+      paint = (x, y, k, s, from, mix = null) => {
+        let angle = Math.atan2(y - from.y, x - from.x);
+        for (let i = 0; i < Math.round(52 * s); i++) {
+          let j = k;
+          if (mix) {
+            let r = rnd();
+            j = 0;
+            while (j < 5 && (r -= mix[j]) > 0) j++;
+          }
+          let a = angle + (rnd() - 0.5) * 2.5;
+          if (j === 4) a = (Math.floor(rnd() * 9) * TAU) / 9;
+          if (j === 2) a = (Math.floor(rnd() * 4) * TAU) / 4;
+          dots.push({ x, y, a, j, t: 0, s, v: 1 + rnd() * 2 });
+        }
+        objects.push({ x, y, k });
+      };
+      tick = () => {
+        for (let d of dots) {
+          let { x, y, j, t, a, s } = d;
+          d.a += [
+            0.12 * cos(t * 0.2 + x * 0.01),
+            0.45 * (rnd() - 0.5),
+            t === 16 ? Math.PI / 2 : 0,
+            rnd() - 0.5,
+            0.094,
+            0.035 + t * 0.003,
+          ][j];
+          d.x += s * d.v * cos(d.a);
+          d.y += s * d.v * sin(d.a) - (j === 3 ? 1.6 : 0);
+          line(c, { x, y }, d, colors[j] + "60", j === 2 ? 1.6 : 1);
+          d.t++;
+        }
+        dots = dots.filter((d) => d.t < 58);
+      };
+      if (!blank) {
+        for (let i = 0; i < 18; i++)
+          paint(rnd() * W, rnd() * H, i % 6, 1.35, { x: 480, y: 330 });
+        for (let i = 0; i < 60; i++) tick();
+      }
+      draw = () => ctx.drawImage(c.canvas, 0, 0);
+      report = () =>
+        objects.length + " seeds · " + dots.length + " moving traces";
+    }
+    function garden(blank) {
+      let nodes = [],
+        edges = [],
+        last = null,
+        pulses = [],
+        fires = 0;
+      function link(a, b) {
+        if (a && a !== b && !edges.some((e) => e.a === a && e.b === b))
+          edges.push({ a, b, len: Math.max(6, dist(a, b) / 5) });
+      }
+      function add(x, y, k) {
+        let n = nodes.find((o) => dist(o, { x, y }) < 15);
+        if (!n) {
+          n = { x, y, k, lit: -50 };
+          nodes.push(n);
+        }
+        link(last, n);
+        last = n;
+        return n;
+      }
+      paint = (x, y, k, s) => {
+        if (k === 5) {
+          nodes = nodes.filter((n) => dist(n, { x, y }) > 32 * s);
+          edges = edges.filter(
+            (e) => nodes.includes(e.a) && nodes.includes(e.b),
+          );
+          pulses = pulses.filter((p) => edges.includes(p.e));
+          last = null;
+        } else if (k === 3) {
+          let start;
+          for (let i = 0; i < 8; i++) {
+            let n = add(
+              x + 53 * s * cos((i * TAU) / 8),
+              y + 53 * s * sin((i * TAU) / 8),
+              1,
+            );
+            if (!i) start = n;
+          }
+          link(last, start);
+          last = start;
+        } else {
+          if (k === 0) last = null;
+          let n = add(x, y, k);
+          if (k === 2) {
+            add(x + 45 * s, y - 35 * s, 1);
+            last = n;
+            add(x + 45 * s, y + 35 * s, 1);
+            last = n;
+          }
+        }
+        objects = nodes;
+      };
+      if (!blank) {
+        for (let [x, y, k] of [
+          [135, 330, 0],
+          [248, 330, 1],
+          [350, 330, 2],
+          [498, 250, 1],
+          [622, 220, 3],
+          [802, 220, 4],
+        ])
+          paint(x, y, k, 1);
+        last = nodes[2];
+        paint(498, 440, 1, 1);
+        paint(645, 440, 2, 1);
+        paint(811, 487, 4, 1);
+      }
+      function fire(n) {
+        if (age - n.lit < 5) return;
+        n.lit = age;
+        fires++;
+        if (n.k !== 4)
+          for (let e of edges) if (e.a === n) pulses.push({ e, t: 0 });
+      }
+      tick = () => {
+        if (age % 40 === 1) nodes.filter((n) => n.k === 0).forEach(fire);
+        let old = pulses;
+        pulses = [];
+        for (let p of old) {
+          if (++p.t >= p.e.len) fire(p.e.b);
+          else pulses.push(p);
+        }
+      };
+      draw = () => {
+        ctx.fillStyle = "#08181c";
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 12; i < W; i += 24)
+          for (let j = 12; j < H; j += 24) circle(ctx, i, j, 1, "#214043");
+        for (let { a, b } of edges) {
+          line(ctx, a, b, "#387372", 3);
+          let ang = Math.atan2(b.y - a.y, b.x - a.x);
+          for (let q of [-0.6, 0.6]) {
+            let m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            line(
+              ctx,
+              m,
+              { x: m.x - 8 * cos(ang + q), y: m.y - 8 * sin(ang + q) },
+              "#7abbac",
+              2,
+            );
+          }
+        }
+        for (let n of nodes) {
+          let col =
+            age - n.lit < 6
+              ? "#fff5b0"
+              : ["#ee975c", "#68b9ac", "#c699ff", "", "#f0ca6c"][n.k];
+          circle(ctx, n.x, n.y, n.k === 1 ? 6 : 13, col);
+          if (n.k !== 1) {
+            ctx.fillStyle = "#e3f5e9";
+            ctx.font = "14px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(names()[n.k], n.x, n.y + 32);
+          }
+        }
+        for (let { e, t } of pulses) {
+          let x = e.a.x + ((e.b.x - e.a.x) * t) / e.len,
+            y = e.a.y + ((e.b.y - e.a.y) * t) / e.len;
+          circle(ctx, x, y, 12, "#dcffc544");
+          circle(ctx, x, y, 5, "#fffed2");
+        }
+      };
+      report = () =>
+        nodes.length +
+        " nodes · " +
+        edges.length +
+        " wires · " +
+        fires +
+        " firings";
+    }
+    let target = null,
+      elapsed = 0,
+      request = null;
+    function cancel() {
+      epoch++;
+      request?.abort();
+      busy = false;
+      target = null;
+      elapsed = 0;
+    }
+    function status() {
+      $("status").textContent = paused
+        ? "Paused"
+        : away
+          ? "Head away"
+          : busy
+            ? "Choosing…"
+            : $("pilot").value === "Demo"
+              ? "● Demo active"
+              : "● Qwen selected";
+      $("leave").textContent = away ? "Return" : "Leave";
+      $("pause").textContent = paused ? "Play" : "Pause";
+      $("once").disabled = away || busy;
+    }
+    function look() {
+      let near = objects
+        .filter((o) => dist(o, head) < 175)
+        .sort((a, b) => dist(a, head) - dist(b, head))
+        .slice(0, 6);
+      let desc = near.map((o) => {
+        let a = Math.atan2(o.y - head.y, o.x - head.x) - head.a;
+        return (
+          names()[o.k] +
+          " " +
+          (dist(head, o) < 12
+            ? "here"
+            : [
+                "ahead",
+                "ahead right",
+                "right",
+                "back right",
+                "behind",
+                "back left",
+                "left",
+                "ahead left",
+              ][(8 + Math.round((a * 8) / TAU)) % 8])
+        );
+      });
+      if (sample) desc.unshift(sample(head.x, head.y));
+      $("sense").textContent = desc.slice(0, 3).join(" · ") || "Open space";
+      $("counts").textContent = report();
+      $("step").textContent = actions + " moves";
+      return desc.join(", ") || "Open space";
+    }
+    function render() {
+      draw();
+      if (!away) {
+        let { x, y, a } = head;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        ctx.shadowColor = "#adffdf";
+        ctx.shadowBlur = 15;
+        circle(ctx, 0, 0, 22, "#11282ce0");
+        ctx.shadowBlur = 0;
+        for (let i = 0; i < 32; i++) {
+          let p = (i * TAU) / 32;
+          circle(ctx, 19 * cos(p), 19 * sin(p), i === 0 ? 3 : 1.35, "#b3ffde");
+        }
+        poly(
+          ctx,
+          [
+            [13, 0],
+            [-8, -8],
+            [-4, 0],
+            [-8, 8],
+          ],
+          "#efffee",
+        );
+        ctx.restore();
+      }
+    }
+    function select(k) {
+      brush = k;
+      [...$("tools").children].forEach((el, i) =>
+        el.classList.toggle("on", i === k),
+      );
+    }
+    function init(m, blank = false) {
+      cancel();
+      mode = m;
+      age = actions = 0;
+      seed = 43;
+      away = false;
+      objects = [];
+      log = [];
+      concept = null;
+      sample = null;
+      exporter = null;
+      head = { x: 490, y: 335, a: -0.6 };
+      goal = $("goal").value = fabrics[m][2];
+      $("notice").textContent = "";
+      [...$("tabs").children].forEach((el, i) =>
+        el.classList.toggle("on", i === m),
+      );
+      $("tools").replaceChildren(
+        ...names().map((n, i) => {
+          let b = document.createElement("button");
+          b.textContent = n;
+          b.onclick = () => select(i);
+          return b;
+        }),
+      );
+      select(0);
+      [town, chemistry, textile, space, garden][m](blank);
+      $("under").textContent =
+        fabrics[m][4] + " Leave removes the head. Pause stops time.";
+      record(blank ? "Fresh canvas" : "Starting scene · preset");
+      look();
+      render();
+      status();
+    }
+    function destinations() {
+      let out = [];
+      for (let i of [0, -1, 1, -2, 2, -3, 3, 4]) {
+        let a = head.a + (i * TAU) / 8,
+          d = mode === 2 ? 64 : 100 * size(),
+          x = head.x + d * cos(a),
+          y = head.y + d * sin(a);
+        if (x < 26 || y < 26 || x > W - 26 || y > H - 26) continue;
+        let found = objects
+          .filter((o) => dist(o, { x, y }) < 65)
+          .slice(-3)
+          .map((o) => names()[o.k]);
+        let terrain =
+          mode === 0 &&
+          Math.abs(
+            x - (594 + 88 * sin(y * 0.009 + 0.4) + 35 * cos(y * 0.016)),
+          ) < 39
+            ? "river "
+            : "";
+        out.push({
+          x,
+          y,
+          a,
+          label:
+            [
+              "forward",
+              "slight right",
+              "right",
+              "hard right",
+              "reverse",
+              "hard left",
+              "left",
+              "slight left",
+            ][(i + 8) % 8] +
+            " " +
+            terrain +
+            (sample ? sample(x, y) + " " : "") +
+            (found.join(" ") || "open"),
+        });
+      }
+      return out;
+    }
+    function demo() {
+      let g = goal.toLowerCase(),
+        pool = names()
+          .map((n, i) => (g.includes(n.toLowerCase()) ? i : -1))
+          .filter((i) => i >= 0);
+      if (mode === 0 && /forest|tree|wood/.test(g)) pool.push(4);
+      if (mode === 3) {
+        let more = [
+          "sea|lake|ice|winter",
+          "tree|wood|green",
+          "steel|city|metal",
+          "flame|sun|heat",
+          "spring|garden|bloom",
+          "dream|past|mind",
+        ];
+        more.forEach((s, i) => {
+          if (RegExp(s).test(g)) pool.push(i);
+        });
+      }
+      if (!pool.length || (g === fabrics[mode][2].toLowerCase() && mode !== 3))
+        pool = [
+          [0, 4, 0, 5, 3, 4, 2, 6, 1],
+          [0, 1, 2],
+          [0, 1, 2, 3, 4, 5],
+          [0, 1, 2],
+          [0, 1, 2, 1, 3, 1, 4],
+        ][mode];
+      return pool[actions % pool.length];
+    }
+    function plant(dest) {
+      let ok = paint(dest.x, dest.y, dest.k, size(), dest.from, dest.mix);
+      record(
+        (ok === false ? "Occupied" : names()[dest.k]) +
+          " · " +
+          dest.label.split(" ")[0] +
+          (dest.info ? " · " + dest.info : ""),
+      );
+      actions++;
+      target = null;
+      look();
+    }
+    async function choose(single = false) {
+      if (busy || away || target) return;
+      let version = epoch,
+        opts = destinations(),
+        idx = Math.floor(rnd() * Math.min(4, opts.length)),
+        k = demo(),
+        mix = null,
+        info = "";
+      if ($("pilot").value === "Qwen") {
+        busy = true;
+        status();
+        request = new AbortController();
+        try {
+          if (!/^https?:$/.test(location.protocol))
+            throw Error("Use start.bat to run local Qwen.");
+          let resp = await fetch("/choose", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: request.signal,
+            body: JSON.stringify({
+              mode,
+              goal,
+              options: opts.map((o) => o.label),
+              materials: names(),
+              sight: look(),
+              global: report(),
+              recent: log,
+            }),
+          });
+          if (!resp.ok)
+            throw Error(
+              resp.status === 404 || resp.status === 501
+                ? "Start server.py with --qwen."
+                : (await resp.text()).slice(0, 260),
+            );
+          let result = await resp.json();
+          if (version !== epoch) return;
+          idx = result.direction;
+          k = result.material;
+          mix = result.mix;
+          info = result.word || "";
+          if (!opts[idx] || !names()[k]) throw Error("Invalid model choice");
+        } catch (e) {
+          if (version === epoch) {
+            $("notice").textContent = e.message;
+            paused = true;
+          }
+          return;
+        } finally {
+          if (version === epoch) {
+            busy = false;
+            status();
+          }
+        }
+      }
+      let dest = { ...opts[idx], k, from: { ...head }, mix, info };
+      target = dest;
+      if (single) {
+        head = { x: dest.x, y: dest.y, a: dest.a };
+        plant(dest);
+        render();
+        status();
+      }
+    }
+    let lastTime = 0,
+      acc = 0;
+    function frame(t) {
+      acc += Math.min(100, t - lastTime) * +$("speed").value;
+      lastTime = t;
+      if (acc >= 40 && !paused) {
+        while (acc >= 40) {
+          acc -= 40;
+          age++;
+          tick();
+          if (!away) {
+            if (target) {
+              let d = dist(target, head);
+              head.a = target.a;
+              if (d <= 5) {
+                head.x = target.x;
+                head.y = target.y;
+                plant(target);
+                elapsed = 0;
+              } else {
+                head.x += 5 * cos(head.a);
+                head.y += 5 * sin(head.a);
+              }
+            } else if (++elapsed >= 30 && !busy) choose();
+          }
+          if (age % 10 === 0) look();
+        }
+        render();
+      } else if (paused) acc = 0;
+      requestAnimationFrame(frame);
+    }
+    fabrics.forEach(([icon, name], i) => {
+      let b = document.createElement("button");
+      b.innerHTML = "<span>" + icon + "</span>" + name;
+      b.onclick = () => {
+        if (mode !== i) init(i);
+      };
+      $("tabs").append(b);
+    });
+    $("pause").onclick = () => {
+      paused = !paused;
+      if (paused && busy) cancel();
+      status();
+    };
+    $("leave").onclick = () => {
+      cancel();
+      away = !away;
+      record(away ? "Head left" : "Head returned");
+      render();
+      status();
+    };
+    $("once").onclick = () => {
+      paused = true;
+      cancel();
+      status();
+      choose(true);
+    };
+    $("reset").onclick = () => init(mode);
+    $("blank").onclick = () => init(mode, true);
+    $("pilot").onchange = () => {
+      cancel();
+      $("notice").textContent = "";
+      status();
+    };
+    $("apply").onclick = () => {
+      cancel();
+      goal = $("goal").value.trim().slice(0, 300) || fabrics[mode][2];
+      record("Goal · " + goal.slice(0, 36));
+      $("notice").textContent = "";
+      elapsed = 30;
+      status();
+    };
+    let previous = null;
+    function manual(e, first) {
+      let r = canvas.getBoundingClientRect(),
+        x = ((e.clientX - r.left) * W) / r.width,
+        y = ((e.clientY - r.top) * H) / r.height;
+      if (
+        x < 0 ||
+        y < 0 ||
+        x >= W ||
+        y >= H ||
+        (!first &&
+          (!previous || dist(previous, { x, y }) < (mode === 4 ? 30 : 14)))
+      )
+        return;
+      let ok = paint(x, y, brush, size(), previous || { x: x - 40, y });
+      previous = { x, y };
+      if (first) record(ok === false ? "Occupied" : "Hand · " + names()[brush]);
+      look();
+      render();
+    }
+    canvas.onpointerdown = (e) => {
+      previous = null;
+      canvas.setPointerCapture(e.pointerId);
+      manual(e, true);
+    };
+    canvas.onpointermove = (e) => {
+      if (e.buttons) manual(e, false);
+    };
+    canvas.onlostpointercapture = () => (previous = null);
+    $("png").onclick = () => {
+      let a = document.createElement("a");
+      draw();
+      a.href = (exporter ? exporter() : canvas).toDataURL();
+      a.download = fabrics[mode][1] + ".png";
+      a.click();
+      render();
+    };
+    if (location.search.includes("qwen")) $("pilot").value = "Qwen";
+    init(0);
+    requestAnimationFrame(frame);
+  </script>
+</html>
