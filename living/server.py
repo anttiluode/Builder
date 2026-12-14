@@ -1,5 +1,7 @@
 """Loopback-only Builder host. No model dependencies in demo mode."""
 import argparse
+import random
+import re
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,6 +10,13 @@ import webbrowser
 
 PAGE = Path(__file__).with_name('index.html')
 LOCK = threading.Lock()
+
+
+def concepts(text):
+    chunks = re.split(
+        r"\b(?:and|or|into|to|become|becomes|becoming|then|turns?|from|with|through|of|the|a|an)\b|[,;.!?→]+",
+        text, flags=re.I)
+    return list(dict.fromkeys(part.strip() for part in chunks if part.strip()))[:8] or ['dream']
 
 
 class Pilot:
@@ -24,6 +33,9 @@ class Pilot:
         self.anchors = None
 
     def choose(self, prompt, options):
+        order = list(range(len(options)))
+        random.shuffle(order)
+        options = [options[i] for i in order]
         letters = 'ABCDEFGH'[:len(options)]
         menu = '\n'.join(f'{a}. {b}' for a, b in zip(letters, options))
         question = prompt + '\n' + menu + '\nReply with just the best letter.'
@@ -33,7 +45,8 @@ class Pilot:
         inputs = self.tok(chat, return_tensors='pt', add_special_tokens=False).to(self.device)
         logits = self.net(**inputs, use_cache=False, logits_to_keep=1).logits[0, -1]
         ids = [self.tok.encode(c, add_special_tokens=False)[0] for c in letters]
-        return int(logits[ids].argmax().item())
+        probs = (logits[ids].float() / 0.7).softmax(0)
+        return order[self.torch.multinomial(probs, 1).item()]
 
     def vector(self, phrase):
         ids = self.tok('Item: ' + phrase, return_tensors='pt').to(self.device)
@@ -47,12 +60,16 @@ class Pilot:
             desc = (f"You are growing {WORLDS[data['mode']]}. Intention: {goal}\n"
                     f"World: {data['global']}. Nearby: {data['sight']}. "
                     f"Recent actions, newest first: {data['recent']}.")
-            direction = self.choose(desc + '\nWhere should you go next?', data['options'])
+            if data['mode'] == 4 and data.get('bench'):
+                prompt = desc + '\nPick one circuit edit to improve the measured rhythm. Keep working gates.'
+                return {'edit': self.choose(prompt, data['options'])}
+            direction = self.choose(desc + '\nPrefer unvisited ground toward sparse regions. Where next?', data['options'])
             desc += '\nDestination: ' + data['options'][direction]
             result = {'direction': direction}
             if data['mode'] == 3:
-                words = goal.split()[:16] or ['dream']
-                phrases = [' '.join(words[i:i+2]) for i in range(0, len(words), 2)]
+                phrases = concepts(goal)
+                if len(phrases) > 1 and data.get('previousPhrase') in phrases:
+                    phrases.remove(data['previousPhrase'])
                 phrase = phrases[self.choose(desc + '\nWhich idea should grow here?', phrases)]
                 if self.anchors is None:
                     self.anchors = self.torch.stack([self.vector(s) for s in

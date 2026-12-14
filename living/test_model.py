@@ -2,7 +2,7 @@
 import torch
 from transformers import Qwen3Config, Qwen3ForCausalLM
 from transformers.tokenization_utils_base import BatchEncoding
-from server import Pilot
+from server import Pilot, concepts
 
 
 class Tokens:
@@ -17,6 +17,7 @@ class Tokens:
 
 
 def test_pilot():
+    assert concepts("winter forest becoming a machine") == ["winter forest", "machine"]
     torch.set_num_threads(1)
     brain = Pilot.__new__(Pilot)
     brain.torch, brain.device, brain.anchors = torch, 'cpu', None
@@ -25,6 +26,9 @@ def test_pilot():
         vocab_size=128, num_hidden_layers=10, hidden_size=32, head_dim=8,
         intermediate_size=48, num_attention_heads=4, num_key_value_heads=2
     )).eval()
+    result = brain.decide(dict(mode=4, bench=True, goal="alternate", options=["X", "Y"],
+                               sight="00", recent=[], **{"global": "2 lamps"}))
+    assert result["edit"] in (0, 1)
     for mode in range(5):
         d = brain.decide(dict(mode=mode, goal='forest and river', options=['left', 'right'],
                               materials=['pine', 'mill'], sight='open', recent=[], **{'global':'empty'}))

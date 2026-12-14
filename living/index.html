@@ -263,7 +263,8 @@
             aria-label="Living canvas. Click or drag to paint."
           ></canvas>
           <footer>
-            <button id="pause">Pause</button><button id="leave">Leave</button
+            <button id="switch" hidden>Free wiring</button
+            ><button id="pause">Pause</button><button id="leave">Leave</button
             ><select id="speed" aria-label="Speed">
               <option value=".5">0.5×</option>
               <option selected value="1">1×</option>
@@ -288,7 +289,20 @@
           </div>
           <p id="notice" role="status"></p>
         </section>
-        <section>
+        <section id="controls" hidden>
+          <label for="rhythm">Target rhythm</label
+          ><select id="rhythm">
+            <option>Half rate A · B off</option>
+            <option>Alternate A and B</option>
+            <option>Quarter rate A · B off</option>
+          </select>
+          <p class="sub">
+            Click a gate to change it. Every 10 ticks is one clock beat. Leave
+            runs a clean 20-beat trial, then pauses.
+          </p>
+          <div id="edits" class="row" style="margin-top: 12px"></div>
+        </section>
+        <section id="brushPanel">
           <div class="row">
             <h2>Paint by hand</h2>
             <select id="scale" class="right" aria-label="Patch size">
@@ -306,6 +320,7 @@
         <section>
           <label>In sight</label>
           <p id="sense"></p>
+          <p class="sub" id="map"></p>
           <p id="counts" class="sub"></p>
         </section>
         <section>
@@ -396,6 +411,54 @@
         "Join nodes by painting in sequence. Click an existing node to close a path. Clocks fire, wires relay, forks branch and lamps absorb.",
       ],
     ];
+    let visits = [],
+      previousPhrase = "",
+      bench = true,
+      lab = null;
+    const inLab = () => mode === 4 && bench;
+    // InnerSpace's circular population, in screen coordinates. All turns
+    // are multiples of 8 bins, so an exact cyclic shift suffices.
+    class HeadingRing {
+      constructor(a) {
+        this.bump = Array.from({ length: 64 }, (_, i) =>
+          Math.exp(4 * cos((i * TAU) / 64 - a)),
+        );
+        let total = this.bump.reduce((a, b) => a + b);
+        this.bump = this.bump.map((x) => x / total);
+      }
+      angle(turn = 0) {
+        let x = 0,
+          y = 0;
+        this.bump.forEach((v, i) => {
+          let p = ((i + 8 * turn) * TAU) / 64;
+          x += v * cos(p);
+          y += v * sin(p);
+        });
+        return Math.atan2(y, x);
+      }
+      turn(k) {
+        this.bump = this.bump.map((_, i) => this.bump[(i - 8 * k + 64) % 64]);
+      }
+    }
+    let ring;
+
+    const sector = (a) => ((Math.round((a * 8) / TAU) % 8) + 8) % 8;
+    const areas = ["NW", "NE", "SW", "SE"];
+    const zone = (p) => Number(p.x >= W / 2) + 2 * Number(p.y >= H / 2);
+    function summary() {
+      let counts = [0, 0, 0, 0];
+      if (mode === 1) {
+        for (let x = 10; x < W; x += 20)
+          for (let y = 10; y < H; y += 20)
+            if (sample(x, y) === "dense colony") counts[zone({ x, y })]++;
+      } else for (let p of objects) counts[zone(p)]++;
+      let least = counts.indexOf(Math.min(...counts));
+      return (
+        areas.map((a, i) => a + " " + counts[i]).join(" · ") +
+        " · sparsest " +
+        areas[least]
+      );
+    }
     let sample = null;
     let mode = 0,
       brush = 0,
@@ -836,6 +899,7 @@
         c.fillRect(0, i, 256, 1);
       }
       paint = (x, y, k, s) => {
+        const point = { x, y, k };
         x = (Math.round(x / 8) * 8) % 256;
         y = (Math.round(y / 8) * 8) % 256;
         let color = [
@@ -875,7 +939,7 @@
               }
             c.restore();
           }
-        objects.push({ x, y, k });
+        objects.push(point);
       };
       if (!blank)
         for (let [x, y, j, s] of [
@@ -954,6 +1018,439 @@
       report = () =>
         objects.length + " seeds · " + dots.length + " moving traces";
     }
+    // Synchronous pulse logic. Each stage consumes the current beat, in order.
+    const ops = ["Off", "Pass", "NOT", "AND", "Divide", "XOR"];
+    const slots = ["X", "Y", "A", "B"];
+    const inputs = ["clock", "clock, X", "X, Y", "Y, X"];
+    function beat(gates, state) {
+      function gate(i, a, b = false) {
+        switch (gates[i]) {
+          case "Pass":
+            return a;
+          case "NOT":
+            return !a;
+          case "AND":
+            return a && b;
+          case "XOR":
+            return a !== b;
+          case "Divide":
+            if (!a) return false;
+            state[i] = !state[i];
+            return !state[i];
+          default:
+            return false;
+        }
+      }
+      let x = gate(0, true),
+        y = gate(1, true, x);
+      return [x, y, gate(2, x, y), gate(3, y, x)];
+    }
+    function expected(n, r) {
+      return [n % (r === 2 ? 4 : 2) === 0, r === 1 && n % 2 === 1];
+    }
+    function score(rows, r) {
+      let errors = 0;
+      rows.forEach((v, i) =>
+        expected(i + 1, r).forEach((want, j) => {
+          if (v[j + 2] !== want) errors++;
+        }),
+      );
+      return rows.length * 2 - errors;
+    }
+    function trial(g, r) {
+      let state = [];
+      return score(
+        Array.from({ length: 20 }, () => beat(g, state)),
+        r,
+      );
+    }
+    function makeLab(blank) {
+      let gates = blank
+        ? ["Off", "Off", "Off", "Off"]
+        : ["Pass", "Pass", "Pass", "Off"];
+      let points = [
+        [325, 149],
+        [325, 313],
+        [638, 149],
+        [638, 313],
+      ];
+      let state = [],
+        rows = [],
+        ticks = 0,
+        before = null,
+        selected = 0,
+        recent = [],
+        latest = "";
+      const rhythm = () => $("rhythm").selectedIndex;
+      const title = () => $("rhythm").value;
+      function reset() {
+        rows = [];
+        state = [];
+        ticks = 0;
+      }
+      function resetGoal() {
+        goal = $("goal").value =
+          "Make " + title() + ". Improve the measured pattern.";
+        before = null;
+        latest = "";
+        recent = [];
+        reset();
+      }
+      resetGoal();
+      $("under").textContent =
+        "Pass, NOT and Divide use the first input. Divide emits on every second input pulse. AND and XOR use both. Click Free wiring for the original garden.";
+      $("rhythm").onchange = () => {
+        cancel();
+        away = false;
+        resetGoal();
+        status();
+        look();
+        render();
+      };
+      const bits = (j) => rows.map((v) => +v[j]).join("");
+      const description = () =>
+        slots
+          .map((s, i) => s + "=" + gates[i] + "(" + inputs[i] + ")")
+          .join("; ");
+      function describe() {
+        $("sense").textContent = description();
+        $("map").textContent = latest || "Measuring " + title();
+        $("counts").textContent =
+          ticks +
+          " / 200 ticks · " +
+          score(rows, rhythm()) +
+          " / " +
+          rows.length * 2 +
+          " matches";
+        $("step").textContent = actions + " edits";
+      }
+      function buttons() {
+        $("edits").replaceChildren(
+          ...ops.map((op) => {
+            let b = document.createElement("button");
+            b.textContent = slots[selected] + " · " + op;
+            b.classList.toggle("on", gates[selected] === op);
+            b.onclick = () => {
+              if (away) return;
+              cancel();
+              paused = true;
+              change(selected, op, "Hand");
+            };
+            return b;
+          }),
+        );
+      }
+      function change(i, op, who) {
+        if (rows.length === 20) before = score(rows, rhythm());
+        let name = slots[i] + " → " + op;
+        recent = [name, ...recent].slice(0, 4);
+        selected = i;
+        gates[i] = op;
+        actions++;
+        record(who + " · " + name);
+        reset();
+        buttons();
+        look();
+        render();
+        status();
+      }
+      buttons();
+      tick = () => {
+        if (ticks >= 200) {
+          if (!busy && score(rows, rhythm()) === 40) {
+            paused = true;
+            status();
+          }
+          return;
+        }
+        if (++ticks % 10 === 0) rows.push(beat(gates, state));
+        if (ticks === 200) {
+          const got = score(rows, rhythm());
+          latest =
+            (before === null ? "Baseline" : before + "/40 →") +
+            " " +
+            got +
+            "/40 · A " +
+            rows.filter((v) => v[2]).length +
+            " pulses · B " +
+            rows.filter((v) => v[3]).length;
+          record((got === 40 ? "PASS " : "Trial ") + got + "/40");
+          if (away || got === 40) {
+            away = false;
+            paused = true;
+            status();
+          }
+          describe();
+        }
+      };
+      draw = () => {
+        ctx.fillStyle = "#0a1a1e";
+        ctx.fillRect(0, 0, W, H);
+        for (let x = 10; x < W; x += 24)
+          for (let y = 10; y < H; y += 24) circle(ctx, x, y, 1, "#213739");
+        const mint = "#a6ebc5",
+          dim = "#8faeaa",
+          gold = "#ffd07c";
+        function text(
+          s,
+          x,
+          y,
+          col = dim,
+          font = "16px monospace",
+          align = "center",
+        ) {
+          ctx.fillStyle = col;
+          ctx.font = font;
+          ctx.textAlign = align;
+          ctx.fillText(s, x, y);
+        }
+        text(
+          "PULSE LAB   /   " + title(),
+          38,
+          45,
+          "#ebf3ee",
+          "600 22px system-ui",
+          "left",
+        );
+        text(
+          (away
+            ? "ISOLATED"
+            : busy
+              ? "CHOOSING"
+              : ticks === 200
+                ? "COMPLETE"
+                : "LIVE") +
+            "   " +
+            ticks +
+            "/200",
+          916,
+          44,
+          mint,
+          "16px monospace",
+          "right",
+        );
+        const now = rows.at(-1) || [false, false, false, false],
+          flash = ticks % 10 < 5 && rows.length;
+        function wire(x, y, u, v, on) {
+          line(
+            ctx,
+            { x, y },
+            { x: u, y: v },
+            on && flash ? mint : "#396465",
+            3,
+          );
+          if (on && rows.length) {
+            let f = (ticks % 10) / 10;
+            circle(ctx, x + (u - x) * f, y + (v - y) * f, 5, gold);
+          }
+        }
+        wire(92, 230, 245, 149, true);
+        wire(92, 230, 245, 313, true);
+        wire(325, 190, 325, 272, now[0]);
+        for (let i = 0; i < 2; i++)
+          for (let j = 0; j < 2; j++)
+            wire(
+              405,
+              points[i][1],
+              558,
+              points[j + 2][1] + (i === j ? 0 : i === 0 ? -25 : 25),
+              now[i],
+            );
+        circle(ctx, 92, 230, 24, flash ? gold : "#96693e");
+        text("CLOCK", 92, 280);
+        points.forEach(([x, y], i) => {
+          let c = now[i] ? mint : dim;
+          ctx.beginPath();
+          ctx.roundRect(x - 80, y - 41, 160, 82, 11);
+          ctx.fillStyle = "#142d31";
+          ctx.fill();
+          ctx.strokeStyle = i === selected ? gold : c;
+          ctx.lineWidth = i === selected ? 3 : 1;
+          ctx.stroke();
+          text(slots[i] + " · " + gates[i], x, y - 3, c, "bold 19px monospace");
+          text(inputs[i], x, y + 21);
+          if (i >= 2) {
+            wire(x + 80, y, 852, y, now[i]);
+            circle(ctx, 852, y, 27, now[i] && flash ? gold : "#3b4842");
+            text("Lamp " + slots[i], 852, y + 52);
+          }
+        });
+        ctx.fillStyle = "#10272b";
+        ctx.fillRect(28, 391, 904, 247);
+        text(
+          "RHYTHM   /   20 BEATS",
+          51,
+          425,
+          mint,
+          "bold 16px monospace",
+          "left",
+        );
+        text(
+          score(rows, rhythm()) + " / " + rows.length * 2 + " matches",
+          905,
+          425,
+          gold,
+          "16px monospace",
+          "right",
+        );
+        for (let j = 0; j < 4; j++) {
+          let y = 460 + 43 * j;
+          text(
+            ["Target A", "Lamp A", "Target B", "Lamp B"][j],
+            52,
+            y + 6,
+            dim,
+            "16px monospace",
+            "left",
+          );
+          for (let i = 0; i < 20; i++) {
+            let want = expected(i + 1, rhythm())[j >> 1],
+              val = j % 2 ? rows[i]?.[2 + (j >> 1)] : want;
+            ctx.fillStyle =
+              val === undefined
+                ? "#1a3539"
+                : val !== want
+                  ? "#e68469"
+                  : val
+                    ? j % 2
+                      ? mint
+                      : gold
+                    : "#355154";
+            ctx.fillRect(167 + 37 * i, y - 10, 30, 20);
+          }
+        }
+      };
+      report = () => latest;
+      function leave() {
+        if (away) {
+          paused = true;
+          away = false;
+          record("Trial aborted");
+          reset();
+        } else {
+          if (rows.length === 20) before = score(rows, rhythm());
+          away = true;
+          paused = false;
+          reset();
+          record("Isolated · 200 ticks");
+        }
+        look();
+        status();
+        render();
+      }
+      async function edit(single) {
+        if (rows.length < 20) {
+          while (ticks < 200) tick();
+        }
+        if (score(rows, rhythm()) === 40) {
+          paused = true;
+          status();
+          return;
+        }
+        let options = [];
+        for (let i = 0; i < 4; i++)
+          for (let op of ops)
+            if (op !== gates[i]) {
+              let proposal = gates.slice();
+              proposal[i] = op;
+              options.push({
+                i,
+                op,
+                name: slots[i] + " → " + op,
+                score: trial(proposal, rhythm()),
+              });
+            }
+        // Demo searches all neighbours. Qwen receives unscored alternatives.
+        let pick = options.reduce((a, b) => (a.score >= b.score ? a : b));
+        if ($("pilot").value === "Qwen") {
+          let version = epoch;
+          busy = true;
+          status();
+          request = new AbortController();
+          try {
+            let choices = slots.flatMap((s, i) => {
+              let pool = options.filter(
+                (o) => o.i === i && !recent.includes(o.name),
+              );
+              if (pool.length < 2) pool = options.filter((o) => o.i === i);
+              let first = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+              return [first, pool[Math.floor(rnd() * pool.length)]];
+            });
+            let wanted = [0, 1].map((j) =>
+              rows.map((_, i) => +expected(i + 1, rhythm())[j]).join(""),
+            );
+            let res = await fetch("/choose", {
+              method: "POST",
+              signal: request.signal,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                mode: 4,
+                bench: true,
+                goal: title() + ". " + goal,
+                options: choices.map((o) => o.name),
+                materials: ops,
+                global:
+                  description() +
+                  ". Clock=1 each beat. Divide emits every second pulse. NOT, Pass, Divide use first input. AND and XOR use both. Missing input=0. " +
+                  latest,
+                sight:
+                  "A " +
+                  bits(2) +
+                  " B " +
+                  bits(3) +
+                  " want A " +
+                  wanted[0] +
+                  " B " +
+                  wanted[1],
+                recent,
+              }),
+            });
+            if (!res.ok) throw Error((await res.text()).slice(0, 180));
+            let result = await res.json();
+            if (version !== epoch) return;
+            pick = choices[result.edit];
+            if (!pick) throw Error("Restart the updated server.py");
+          } catch (e) {
+            if (version === epoch) {
+              paused = true;
+              $("notice").textContent = e.message;
+            }
+            return;
+          } finally {
+            if (version === epoch) {
+              busy = false;
+              status();
+            }
+          }
+        }
+        change(pick.i, pick.op, $("pilot").value);
+        if (single) {
+          while (ticks < 200) tick();
+          look();
+          render();
+        }
+      }
+      return {
+        leave,
+        describe,
+        edit,
+        ready: () => ticks === 200,
+        pick(x, y) {
+          let i = points.findIndex(
+            ([u, v]) => Math.abs(x - u) <= 80 && Math.abs(y - v) <= 42,
+          );
+          if (i >= 0 && !away) {
+            cancel();
+            paused = true;
+            selected = i;
+            buttons();
+            status();
+            render();
+          }
+        },
+      };
+    }
+
     function garden(blank) {
       let nodes = [],
         edges = [],
@@ -1107,8 +1604,15 @@
       $("leave").textContent = away ? "Return" : "Leave";
       $("pause").textContent = paused ? "Play" : "Pause";
       $("once").disabled = away || busy;
+      if (inLab())
+        $("leave").textContent = away ? "Abort trial" : "Leave · 200 ticks";
     }
     function look() {
+      if (inLab()) {
+        lab.describe();
+        return;
+      }
+      $("map").textContent = summary();
       let near = objects
         .filter((o) => dist(o, head) < 175)
         .sort((a, b) => dist(a, head) - dist(b, head))
@@ -1129,7 +1633,7 @@
                 "back left",
                 "left",
                 "ahead left",
-              ][(8 + Math.round((a * 8) / TAU)) % 8])
+              ][sector(a)])
         );
       });
       if (sample) desc.unshift(sample(head.x, head.y));
@@ -1140,7 +1644,7 @@
     }
     function render() {
       draw();
-      if (!away) {
+      if (!away && !inLab()) {
         let { x, y, a } = head;
         ctx.save();
         ctx.translate(x, y);
@@ -1149,10 +1653,10 @@
         ctx.shadowBlur = 15;
         circle(ctx, 0, 0, 22, "#11282ce0");
         ctx.shadowBlur = 0;
-        for (let i = 0; i < 32; i++) {
-          let p = (i * TAU) / 32;
-          circle(ctx, 19 * cos(p), 19 * sin(p), i === 0 ? 3 : 1.35, "#b3ffde");
-        }
+        ring.bump.forEach((v, i) => {
+          let p = (i * TAU) / 64 - a;
+          circle(ctx, 19 * cos(p), 19 * sin(p), 0.65 + v * 34, "#b3ffde");
+        });
         poly(
           ctx,
           [
@@ -1175,6 +1679,14 @@
     function init(m, blank = false) {
       cancel();
       mode = m;
+      lab = null;
+      visits = [];
+      previousPhrase = "";
+      $("switch").hidden = m !== 4;
+      $("switch").textContent = bench ? "Free wiring" : "Circuit bench";
+      $("controls").hidden = !inLab();
+      $("brushPanel").hidden = inLab();
+      $("once").textContent = inLab() ? "Try edit" : "Step";
       age = actions = 0;
       seed = 43;
       away = false;
@@ -1183,7 +1695,14 @@
       concept = null;
       sample = null;
       exporter = null;
-      head = { x: 490, y: 335, a: -0.6 };
+      ring = new HeadingRing(-0.6);
+      head = {
+        x: 490,
+        y: 335,
+        get a() {
+          return ring.angle();
+        },
+      };
       goal = $("goal").value = fabrics[m][2];
       $("notice").textContent = "";
       [...$("tabs").children].forEach((el, i) =>
@@ -1198,18 +1717,22 @@
         }),
       );
       select(0);
-      [town, chemistry, textile, space, garden][m](blank);
+      if (!inLab()) [town, chemistry, textile, space, garden][m](blank);
       $("under").textContent =
         fabrics[m][4] + " Leave removes the head. Pause stops time.";
+      if (inLab()) lab = makeLab(blank);
       record(blank ? "Fresh canvas" : "Starting scene · preset");
       look();
       render();
       status();
     }
+    function zoneName(x, y) {
+      return areas[zone({ x, y })];
+    }
     function destinations() {
       let out = [];
       for (let i of [0, -1, 1, -2, 2, -3, 3, 4]) {
-        let a = head.a + (i * TAU) / 8,
+        let a = ring.angle(i),
           d = mode === 2 ? 64 : 100 * size(),
           x = head.x + d * cos(a),
           y = head.y + d * sin(a);
@@ -1225,7 +1748,12 @@
           ) < 39
             ? "river "
             : "";
+        let visited = visits.some(
+          (p) => dist(p, { x, y }) < Math.min(35, d * 0.48),
+        );
         out.push({
+          visited,
+          turn: i,
           x,
           y,
           a,
@@ -1241,12 +1769,18 @@
               "slight left",
             ][(i + 8) % 8] +
             " " +
+            zoneName(x, y) +
+            (visited ? " (visited) " : " ") +
             terrain +
             (sample ? sample(x, y) + " " : "") +
             (found.join(" ") || "open"),
         });
       }
-      return out;
+      // Block a short return cycle while leaving the older trail labelled.
+      const fresh = out.filter(
+        (o) => !visits.slice(-5).some((p) => dist(p, o) < 20),
+      );
+      return fresh.length ? fresh : out;
     }
     function demo() {
       let g = goal.toLowerCase(),
@@ -1278,11 +1812,13 @@
       return pool[actions % pool.length];
     }
     function plant(dest) {
+      visits = [...visits, dest.from].slice(-18);
+      previousPhrase = dest.info;
       let ok = paint(dest.x, dest.y, dest.k, size(), dest.from, dest.mix);
       record(
         (ok === false ? "Occupied" : names()[dest.k]) +
           " · " +
-          dest.label.split(" ")[0] +
+          dest.label.split(/ (?:NW|NE|SW|SE)/)[0] +
           (dest.info ? " · " + dest.info : ""),
       );
       actions++;
@@ -1291,6 +1827,7 @@
     }
     async function choose(single = false) {
       if (busy || away || target) return;
+      if (inLab()) return lab.edit(single);
       let version = epoch,
         opts = destinations(),
         idx = Math.floor(rnd() * Math.min(4, opts.length)),
@@ -1314,7 +1851,8 @@
               options: opts.map((o) => o.label),
               materials: names(),
               sight: look(),
-              global: report(),
+              global: report() + " " + summary(),
+              previousPhrase,
               recent: log,
             }),
           });
@@ -1345,9 +1883,11 @@
         }
       }
       let dest = { ...opts[idx], k, from: { ...head }, mix, info };
+      ring.turn(dest.turn);
       target = dest;
       if (single) {
-        head = { x: dest.x, y: dest.y, a: dest.a };
+        head.x = dest.x;
+        head.y = dest.y;
         plant(dest);
         render();
         status();
@@ -1363,10 +1903,16 @@
           acc -= 40;
           age++;
           tick();
-          if (!away) {
+          if (inLab()) {
+            if (paused) {
+              acc = 0;
+              break;
+            }
+            if (!away && lab.ready() && !busy) choose();
+          } else if (!away) {
             if (target) {
               let d = dist(target, head);
-              head.a = target.a;
+
               if (d <= 5) {
                 head.x = target.x;
                 head.y = target.y;
@@ -1399,6 +1945,10 @@
     };
     $("leave").onclick = () => {
       cancel();
+      if (inLab()) {
+        lab.leave();
+        return;
+      }
       away = !away;
       record(away ? "Head left" : "Head returned");
       render();
@@ -1409,6 +1959,10 @@
       cancel();
       status();
       choose(true);
+    };
+    $("switch").onclick = () => {
+      bench = !bench;
+      init(4);
     };
     $("reset").onclick = () => init(mode);
     $("blank").onclick = () => init(mode, true);
@@ -1439,6 +1993,10 @@
           (!previous || dist(previous, { x, y }) < (mode === 4 ? 30 : 14)))
       )
         return;
+      if (inLab()) {
+        if (first) lab.pick(x, y);
+        return;
+      }
       let ok = paint(x, y, brush, size(), previous || { x: x - 40, y });
       previous = { x, y };
       if (first) record(ok === false ? "Occupied" : "Hand · " + names()[brush]);
